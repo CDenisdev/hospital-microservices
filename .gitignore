@@ -1,17 +1,12 @@
-# Archivos de entorno y secretos (¡NUNCA SUBIR!)
 .env
-
-# Entornos virtuales y caché de Python
 venv/
 __pycache__/
 *.pyc
 
-# Archivos de sistema y editores
 .DS_Store
 .vscode/
 .idea/
 
-# Datos de Docker (si se crearon carpetas locales)
 auth_data/
 patients_data/
 appointments_data/
