@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  # --- BASES DE DATOS ---
+  auth-db:
+    image: postgres:15-alpine
+    container_name: auth-db
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME_AUTH}
+    volumes:
+      - auth_data:/var/lib/postgresql/data
+
+  patients-db:
+    image: postgres:15-alpine
+    container_name: patients-db
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME_PATIENTS}
+    volumes:
+      - patients_data:/var/lib/postgresql/data
+
+  appointments-db:
+    image: postgres:15-alpine
+    container_name: appointments-db
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME_APPOINTMENTS}
+    volumes:
+      - appointments_data:/var/lib/postgresql/data
+
+  # --- MICROSERVICIOS ---
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth-db
+    environment:
+      # Pasamos las variables al contenedor de Python
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@auth-db:${DB_PORT}/${DB_NAME_AUTH}
+      - SECRET_KEY=${SECRET_KEY}
+      - ALGORITHM=${ALGORITHM}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
+
+  patient-service:
+    build: ./patient-service
+    container_name: patient-service
+    ports:
+      - "8001:8000"
+    depends_on:
+      - patients-db
+    environment:
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@patients-db:${DB_PORT}/${DB_NAME_PATIENTS}
+      - SECRET_KEY=${SECRET_KEY}
+      - ALGORITHM=${ALGORITHM}
+
+  appointment-service:
+    build: ./appointment-service
+    container_name: appointment-service
+    ports:
+      - "8002:8000"
+    depends_on:
+      - appointments-db
+      - patient-service
+      - auth-service
+    environment:
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@appointments-db:${DB_PORT}/${DB_NAME_APPOINTMENTS}
+      - SECRET_KEY=${SECRET_KEY}
+      - ALGORITHM=${ALGORITHM}
+      # URL del servicio interno
+      - PATIENTS_SERVICE_URL=http://patient-service:8000/patients
+
+  # --- HERRAMIENTAS ---
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "5050:80"
+    depends_on:
+      - auth-db
+      - patients-db
+      - appointments-db
+
+volumes:
+  auth_data:
+  patients_data:
+  appointments_data:
